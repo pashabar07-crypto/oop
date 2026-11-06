@@ -473,11 +473,11 @@ void menuVector(vector<Passenger>& passengers, list<Trip>& trips) {
     int choice = -1;
     while (choice != 0) {
         cout << "\n--- УПРАВЛЕНИЕ ПАССАЖИРАМИ (Контейнер vector) ---\n";
-        cout << "1. Просмотр всех пассажиров (на экран)\n";
+        cout << "1. Просмотр всех пассажиров \n";
         cout << "2. Вывод таблицы пассажиров в файл (passengers.txt)\n";
-        cout << "3. Добавить пассажира (push_back)\n";
+        cout << "3. Добавить пассажира \n";
         cout << "4. Редактировать пассажира\n";
-        cout << "5. Удалить пассажира (erase + iterator)\n";
+        cout << "5. Удалить пассажира \n";
         cout << "6. Поиск пассажира по номеру паспорта\n";
         cout << "7. Фильтр пассажиров по минимальному возрасту\n";
         cout << "8. Сортировка пассажиров по ФИО\n";
@@ -552,7 +552,7 @@ void menuVector(vector<Passenger>& passengers, list<Trip>& trips) {
             }
 
             passengers.push_back(Passenger(name, age, pass, 0));
-            cout << "Пассажир успешно добавлен! Текущий размер вектора = " << passengers.size() << endl;
+            cout << "Пассажир успешно добавлен!" << endl;
             break;
         }
         case 4: {
@@ -695,11 +695,11 @@ void menuVector(vector<Passenger>& passengers, list<Trip>& trips) {
 void menuArray(array<Bus, 5>& park) {
     int choice = -1;
     while (choice != 0) {
-        cout << "\n--- УПРАВЛЕНИЕ АВТОПАРКОМ (Контейнер array<Bus, 5>) ---\n";
-        cout << "1. Просмотр всех боксов автопарка (на экран)\n";
-        cout << "2. Вывод автопарка в файл (park.txt)\n";
+        cout << "\n--- УПРАВЛЕНИЕ АВТОПАРКОМ ---\n";
+        cout << "1. Просмотр всех боксов автопарка\n";
+        cout << "2. Вывод автопарка в файл \n";
         cout << "3. Добавить автобус в свободный бокс\n";
-        cout << "4. Редактировать данные автобуса по номеру бокса (at)\n";
+        cout << "4. Редактировать данные автобуса по номеру бокса\n";
         cout << "5. Освободить бокс (удалить автобус)\n";
         cout << "6. Поиск автобуса по госномеру\n";
         cout << "7. Фильтр автобусов по минимальной вместимости\n";
@@ -905,15 +905,15 @@ void menuArray(array<Bus, 5>& park) {
 void menuList(list<Trip>& trips, array<Bus, 5>& park, vector<Passenger>& passengers) {
     int choice = -1;
     while (choice != 0) {
-        cout << "\n--- УПРАВЛЕНИЕ РЕЙСАМИ (Контейнер list) ---\n";
+        cout << "\n--- УПРАВЛЕНИЕ РЕЙСАМИ ---\n";
         cout << "1. Просмотр всех рейсов (на экран)\n";
         cout << "2. Вывод расписания рейсов в файл (trips.txt)\n";
-        cout << "3. Добавить рейс в конец списка (push_back)\n";
+        cout << "3. Добавить рейс в конец списка \n";
         cout << "4. Редактировать рейс по номеру (ID)\n";
-        cout << "5. Удалить рейс по номеру (erase)\n";
+        cout << "5. Удалить рейс по номеру\n";
         cout << "6. Поиск рейса по пункту назначения\n";
         cout << "7. Фильтр рейсов по максимальной цене билета\n";
-        cout << "8. Сортировка рейсов по цене билета (sort)\n";
+        cout << "8. Сортировка рейсов по цене билета\n";
         cout << "0. Назад в главное меню\n";
         while (true) {
             cout << "Ваш выбор: ";
@@ -1184,7 +1184,7 @@ void menuList(list<Trip>& trips, array<Bus, 5>& park, vector<Passenger>& passeng
         }
         case 8: {
             trips.sort();
-            cout << "Список рейсов отсортирован по возрастанию цены билета (list::sort)!\n";
+            cout << "Список рейсов отсортирован по возрастанию цены билета!\n";
             break;
         }
         case 0:
@@ -1199,7 +1199,7 @@ void menuTicketsAndReports(vector<Passenger>& passengers, list<Trip>& trips, vec
     while (choice != 0) {
         cout << "\n--- КАССА БИЛЕТОВ, ЗАВЕРШЕНИЕ РЕЙСОВ И ОТЧЕТНОСТЬ ---\n";
         cout << "1. Оформить покупку билета пассажиру на рейс\n";
-        cout << "2. Оформить возврат (отказ от) билета\n";
+        cout << "2. Оформить возврат билета\n";
         cout << "3. Подтвердить завершение рейса (сохранение в архив + освобождение мест)\n";
         cout << "4. Показать посадочную ведомость конкретного рейса\n";
         cout << "5. Финансовая ведомость по текущим рейсам (выручка и заполняемость)\n";
@@ -1378,7 +1378,6 @@ void menuTicketsAndReports(vector<Passenger>& passengers, list<Trip>& trips, vec
                     float revenue = it->getRevenue();
                     int recNum = (int)completedHistory.size() + 1;
 
-                    // Сохраняем запись в оперативный архив завершенных рейсов
                     completedHistory.push_back(CompletedTripRecord(
                         recNum, tId, routeName, it->getRoute().getDistance(), busPlate, carried, revenue
                     ));
@@ -1592,9 +1591,9 @@ void lab3() {
         cout << "\n==========================================================\n";
         cout << "   СИСТЕМА УЧЕТА ДАННЫХ ПО ПАССАЖИРСКИМ ПЕРЕВОЗКАМ\n";
         cout << "==========================================================\n";
-        cout << "1. Работа с пассажирами (контейнер vector)\n";
-        cout << "2. Работа с автопарком (контейнер array)\n";
-        cout << "3. Работа с рейсами (контейнер list)\n";
+        cout << "1. Работа с пассажирами \n";
+        cout << "2. Работа с автопарком \n";
+        cout << "3. Работа с рейсами\n";
         cout << "4. Касса, завершение рейсов и ведомости\n";
         cout << "5. Сводный табличный отчет всех данных (Экран + Файл)\n";
         cout << "0. Выход из программы\n";
