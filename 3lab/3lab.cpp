@@ -46,6 +46,19 @@ string formatFloat(float val, int decimals) {
     return to_string(intPart) + "." + fracStr;
 }
 
+string currentDate() {
+    time_t now = time(nullptr);
+    tm t;
+#ifdef _MSC_VER
+    localtime_s(&t, &now);
+#else
+    t = *localtime(&now);
+#endif
+    char buf[11];
+    strftime(buf, sizeof(buf), "%d.%m.%Y", &t);
+    return string(buf);
+}
+
 class Person {
 protected:
     string fullName;
@@ -346,63 +359,10 @@ bool operator!=(const Trip& o1, const Trip& o2) {
     return o1.tripId != o2.tripId;
 }
 
-class CompletedTripRecord {
-private:
-    int recordNumber;
-    int tripId;
-    string routeName;
-    float distance;
-    string busPlate;
-    int passengersCarried;
-    float totalRevenue;
-public:
-    CompletedTripRecord() {
-        recordNumber = 0;
-        tripId = 0;
-        routeName = "Неизвестно";
-        distance = 0.0f;
-        busPlate = "---";
-        passengersCarried = 0;
-        totalRevenue = 0.0f;
-    }
-    CompletedTripRecord(int recordNumber, int tripId, string routeName, float distance, string busPlate, int passengersCarried, float totalRevenue) {
-        this->recordNumber = recordNumber;
-        this->tripId = tripId;
-        this->routeName = routeName;
-        this->distance = distance;
-        this->busPlate = busPlate;
-        this->passengersCarried = passengersCarried;
-        this->totalRevenue = totalRevenue;
-    }
-
-    int getRecordNumber() const { return recordNumber; }
-    int getTripId() const { return tripId; }
-    string getRouteName() const { return routeName; }
-    float getDistance() const { return distance; }
-    string getBusPlate() const { return busPlate; }
-    int getPassengersCarried() const { return passengersCarried; }
-    float getTotalRevenue() const { return totalRevenue; }
-
-    friend ostream& operator<<(ostream& stream, const CompletedTripRecord& obj);
-};
-
-ostream& operator<<(ostream& stream, const CompletedTripRecord& obj) {
-    stream << "| " << pad(to_string(obj.recordNumber), 5)
-        << " | " << pad(to_string(obj.tripId), 6)
-        << " | " << pad(obj.routeName, 25)
-        << " | " << pad(formatFloat(obj.distance, 1), 10)
-        << " | " << pad(obj.busPlate, 12)
-        << " | " << pad(to_string(obj.passengersCarried), 10)
-        << " | " << pad(formatFloat(obj.totalRevenue, 2), 13) << " |";
-    return stream;
-}
-
-
 const string PASS_BORDER = "+--------------------------+----------+----------------+----------------+";
 const string BUS_BORDER = "+----------------+----------------------+--------------+----------------+";
 const string TRIP_BORDER = "+--------+----------------+----------------+------------+----------------+------------+-------------+";
 const string FIN_BORDER = "+--------+-----------------------------+------------+--------------+--------------+---------------+";
-const string ARCHIVE_BORDER = "+-------+--------+---------------------------+------------+--------------+------------+---------------+";
 
 void printPassengerHeader(ostream& out) {
     out << PASS_BORDER << "\n";
@@ -445,18 +405,6 @@ void printFinanceHeader(ostream& out) {
     out << FIN_BORDER << "\n";
 }
 
-void printArchiveHeader(ostream& out) {
-    out << ARCHIVE_BORDER << "\n";
-    out << "| " << pad("№ п/п", 5)
-        << " | " << pad("Рейс", 6)
-        << " | " << pad("Маршрут перевозки", 25)
-        << " | " << pad("Дист. (км)", 10)
-        << " | " << pad("Автобус", 12)
-        << " | " << pad("Перевезено", 10)
-        << " | " << pad("Выручка (BYN)", 13) << " |\n";
-    out << ARCHIVE_BORDER << "\n";
-}
-
 void syncAllTripTickets(vector<Passenger>& passengers, list<Trip>& trips) {
     for (list<Trip>::iterator t = trips.begin(); t != trips.end(); t++) {
         int count = 0;
@@ -469,10 +417,202 @@ void syncAllTripTickets(vector<Passenger>& passengers, list<Trip>& trips) {
     }
 }
 
+const string PASS_DATA_FILE = "passengers_data.txt";
+const string PARK_DATA_FILE = "park_data.txt";
+const string TRIP_DATA_FILE = "trips_data.txt";
+const string COMPLETED_FILE = "completed_trips_report.txt";
+
+void splitSemi(const string& line, vector<string>& parts, int maxParts) {
+    parts.clear();
+    size_t start = 0;
+    while ((int)parts.size() < maxParts - 1) {
+        size_t pos = line.find(';', start);
+        if (pos == string::npos) {
+            break;
+        }
+        parts.push_back(line.substr(start, pos - start));
+        start = pos + 1;
+    }
+    parts.push_back(line.substr(start));
+}
+
+void savePassengersData(const vector<Passenger>& passengers) {
+    ofstream fout(PASS_DATA_FILE);
+    if (!fout.is_open()) return;
+    for (int i = 0; i < (int)passengers.size(); i++) {
+        fout << passengers[i].getFullName() << ';'
+            << passengers[i].getAge() << ';'
+            << passengers[i].getPassport() << ';'
+            << passengers[i].getTripId() << "\n";
+    }
+}
+
+void saveParkData(const array<Bus, 5>& park) {
+    ofstream fout(PARK_DATA_FILE);
+    if (!fout.is_open()) return;
+    for (int i = 0; i < (int)park.size(); i++) {
+        fout << park[i].getPlateNumber() << ';'
+            << park[i].getModel() << ';'
+            << park[i].getCapacity() << ';'
+            << (park[i].getIsActive() ? 1 : 0) << "\n";
+    }
+}
+
+void saveTripsData(const list<Trip>& trips) {
+    ofstream fout(TRIP_DATA_FILE);
+    if (!fout.is_open()) return;
+    for (list<Trip>::const_iterator it = trips.begin(); it != trips.end(); it++) {
+        string busPlate = (it->getBus() != nullptr && it->getBus()->getIsActive())
+            ? it->getBus()->getPlateNumber() : "";
+        fout << it->getTripId() << ';'
+            << it->getRoute().getStartPoint() << ';'
+            << it->getRoute().getEndPoint() << ';'
+            << formatFloat(it->getRoute().getDistance(), 1) << ';'
+            << formatFloat(it->getTicketPrice(), 2) << ';'
+            << it->getSoldTickets() << ';'
+            << busPlate << "\n";
+    }
+}
+
+bool loadPassengersData(vector<Passenger>& passengers) {
+    ifstream fin(PASS_DATA_FILE);
+    if (!fin.is_open()) return false;
+    vector<Passenger> loaded;
+    vector<string> parts;
+    string line;
+    while (getline(fin, line)) {
+        if (line.empty()) continue;
+        splitSemi(line, parts, 4);
+        if (parts.size() < 4) continue;
+        loaded.push_back(Passenger(parts[0], atoi(parts[1].c_str()), parts[2], atoi(parts[3].c_str())));
+    }
+    fin.close();
+    passengers.swap(loaded);
+    return true;
+}
+
+bool loadParkData(array<Bus, 5>& park) {
+    ifstream fin(PARK_DATA_FILE);
+    if (!fin.is_open()) return false;
+    array<Bus, 5> loaded;
+    vector<string> parts;
+    string line;
+    int idx = 0;
+    while (getline(fin, line) && idx < (int)loaded.size()) {
+        if (line.empty()) continue;
+        splitSemi(line, parts, 4);
+        if (parts.size() < 4) continue;
+        loaded[idx] = Bus(parts[0], parts[1], atoi(parts[2].c_str()), atoi(parts[3].c_str()) != 0);
+        idx++;
+    }
+    fin.close();
+    park = loaded;
+    return true;
+}
+
+bool loadTripsData(list<Trip>& trips, array<Bus, 5>& park) {
+    ifstream fin(TRIP_DATA_FILE);
+    if (!fin.is_open()) return false;
+    list<Trip> loaded;
+    vector<string> parts;
+    string line;
+    while (getline(fin, line)) {
+        if (line.empty()) continue;
+        splitSemi(line, parts, 7);
+        if (parts.size() < 7) continue;
+        Bus* bus = nullptr;
+        if (!parts[6].empty()) {
+            for (int i = 0; i < (int)park.size(); i++) {
+                if (park[i].getIsActive() && park[i].getPlateNumber() == parts[6]) {
+                    bus = &park[i];
+                    break;
+                }
+            }
+        }
+        loaded.push_back(Trip(
+            atoi(parts[0].c_str()),
+            Route(parts[1], parts[2], (float)atof(parts[3].c_str())),
+            bus,
+            (float)atof(parts[4].c_str()),
+            atoi(parts[5].c_str())
+        ));
+    }
+    fin.close();
+    trips.swap(loaded);
+    return true;
+}
+
+void saveAllData(const vector<Passenger>& passengers, const array<Bus, 5>& park, const list<Trip>& trips) {
+    savePassengersData(passengers);
+    saveParkData(park);
+    saveTripsData(trips);
+}
+
+struct CompletedStats {
+    int trips;
+    int passengers;
+    float revenue;
+    float distance;
+};
+
+CompletedStats readCompletedStats() {
+    CompletedStats stats = { 0, 0, 0.0f, 0.0f };
+    ifstream fin(COMPLETED_FILE);
+    if (!fin.is_open()) return stats;
+    string line;
+    while (getline(fin, line)) {
+        if (line.find("ОТЧЕТ О ЗАВЕРШЕНИИ РЕЙСА №") != string::npos) {
+            stats.trips++;
+        }
+        else if (line.find("Перевезено человек") != string::npos) {
+            size_t colon = line.find(':');
+            if (colon != string::npos) {
+                stats.passengers += atoi(line.substr(colon + 1).c_str());
+            }
+        }
+        else if (line.find("Полученная выручка") != string::npos) {
+            size_t colon = line.find(':');
+            if (colon != string::npos) {
+                stats.revenue += (float)atof(line.substr(colon + 1).c_str());
+            }
+        }
+        else if (line.find("Дистанция пути") != string::npos) {
+            size_t colon = line.find(':');
+            if (colon != string::npos) {
+                stats.distance += (float)atof(line.substr(colon + 1).c_str());
+            }
+        }
+    }
+    fin.close();
+    return stats;
+}
+
+void printPassengerComposition(ostream& out, const vector<Passenger>& passengers, const list<Trip>& trips) {
+    out << "\nСОСТАВ ПАССАЖИРОВ ПО РЕЙСАМ:\n";
+    for (list<Trip>::const_iterator t = trips.begin(); t != trips.end(); t++) {
+        string routeName = t->getRoute().getStartPoint() + " -> " + t->getRoute().getEndPoint();
+        out << "Рейс №" << t->getTripId() << " (" << routeName << "): ";
+        bool any = false;
+        for (int i = 0; i < (int)passengers.size(); i++) {
+            if (passengers[i].getTripId() == t->getTripId()) {
+                if (any) {
+                    out << ", ";
+                }
+                out << passengers[i].getFullName() << " (паспорт " << passengers[i].getPassport() << ")";
+                any = true;
+            }
+        }
+        if (!any) {
+            out << "пассажиров нет";
+        }
+        out << "\n";
+    }
+}
+
 void menuVector(vector<Passenger>& passengers, list<Trip>& trips) {
     int choice = -1;
     while (choice != 0) {
-        cout << "\n--- УПРАВЛЕНИЕ ПАССАЖИРАМИ (Контейнер vector) ---\n";
+        cout << "\n--- УПРАВЛЕНИЕ ПАССАЖИРАМИ ---\n";
         cout << "1. Просмотр всех пассажиров \n";
         cout << "2. Вывод таблицы пассажиров в файл (passengers.txt)\n";
         cout << "3. Добавить пассажира \n";
@@ -557,7 +697,7 @@ void menuVector(vector<Passenger>& passengers, list<Trip>& trips) {
         }
         case 4: {
             if (passengers.empty()) {
-                cout << "Вектор пассажиров пуст!\n";
+                cout << "Список пассажиров пуст!\n";
                 break;
             }
             int idx;
@@ -605,7 +745,7 @@ void menuVector(vector<Passenger>& passengers, list<Trip>& trips) {
         }
         case 5: {
             if (passengers.empty()) {
-                cout << "Вектор пассажиров пуст!\n";
+                cout << "Список пассажиров пуст!\n";
                 break;
             }
             int idx;
@@ -683,16 +823,18 @@ void menuVector(vector<Passenger>& passengers, list<Trip>& trips) {
                     }
                 }
             }
-            cout << "Вектор пассажиров успешно отсортирован по алфавиту (ФИО)!\n";
+            cout << "Список пассажиров успешно отсортирован по алфавиту (ФИО)!\n";
             break;
         }
         case 0:
             break;
         }
+        savePassengersData(passengers);
+        saveTripsData(trips);
     }
 }
 
-void menuArray(array<Bus, 5>& park) {
+void menuArray(array<Bus, 5>& park, list<Trip>& trips) {
     int choice = -1;
     while (choice != 0) {
         cout << "\n--- УПРАВЛЕНИЕ АВТОПАРКОМ ---\n";
@@ -768,12 +910,12 @@ void menuArray(array<Bus, 5>& park) {
                     cout << "Модель автобуса не может быть пустой!\n";
                 }
                 while (true) {
-                    cout << "Введите вместимость мест (1 - 200): ";
-                    if (cin >> cap && cap >= 1 && cap <= 200) {
+                    cout << "Введите вместимость мест (1 - 100): ";
+                    if (cin >> cap && cap >= 1 && cap <= 100) {
                         cin.ignore(10000, '\n');
                         break;
                     }
-                    cout << "Ошибка! Вместимость должна быть числом от 1 до 200.\n";
+                    cout << "Ошибка! Вместимость должна быть числом от 1 до 100.\n";
                     cin.clear();
                     cin.ignore(10000, '\n');
                 }
@@ -812,12 +954,12 @@ void menuArray(array<Bus, 5>& park) {
                 cout << "Модель автобуса не может быть пустой!\n";
             }
             while (true) {
-                cout << "Новая вместимость (1 - 200): ";
-                if (cin >> cap && cap >= 1 && cap <= 200) {
+                cout << "Новая вместимость (1 - 100): ";
+                if (cin >> cap && cap >= 1 && cap <= 100) {
                     cin.ignore(10000, '\n');
                     break;
                 }
-                cout << "Ошибка! Вместимость должна быть числом от 1 до 200.\n";
+                cout << "Ошибка! Вместимость должна быть числом от 1 до 100.\n";
                 cin.clear();
                 cin.ignore(10000, '\n');
             }
@@ -899,6 +1041,8 @@ void menuArray(array<Bus, 5>& park) {
         case 0:
             break;
         }
+        saveParkData(park);
+        saveTripsData(trips);
     }
 }
 
@@ -1190,29 +1334,30 @@ void menuList(list<Trip>& trips, array<Bus, 5>& park, vector<Passenger>& passeng
         case 0:
             break;
         }
+        saveTripsData(trips);
+        savePassengersData(passengers);
     }
 }
 
 
-void menuTicketsAndReports(vector<Passenger>& passengers, list<Trip>& trips, vector<CompletedTripRecord>& completedHistory) {
+void menuTicketsAndReports(vector<Passenger>& passengers, list<Trip>& trips) {
     int choice = -1;
     while (choice != 0) {
         cout << "\n--- КАССА БИЛЕТОВ, ЗАВЕРШЕНИЕ РЕЙСОВ И ОТЧЕТНОСТЬ ---\n";
         cout << "1. Оформить покупку билета пассажиру на рейс\n";
         cout << "2. Оформить возврат билета\n";
-        cout << "3. Подтвердить завершение рейса (сохранение в архив + освобождение мест)\n";
+        cout << "3. Подтвердить завершение рейса (отчет сразу сохраняется в файл)\n";
         cout << "4. Показать посадочную ведомость конкретного рейса\n";
-        cout << "5. Финансовая ведомость по текущим рейсам (выручка и заполняемость)\n";
-        cout << "6. Архивная ведомость завершенных рейсов (Экран + Файл)\n";
-        cout << "7. Просмотр завершенных рейсов из файла (completed_trips_report.txt)\n";
+        cout << "5. Финансовая ведомость по текущим рейсам (выручка и пассажиры)\n";
+        cout << "6. Просмотр завершенных рейсов из файла (completed_trips_report.txt)\n";
         cout << "0. Назад в главное меню\n";
         while (true) {
             cout << "Ваш выбор: ";
-            if (cin >> choice && choice >= 0 && choice <= 7) {
+            if (cin >> choice && choice >= 0 && choice <= 6) {
                 cin.ignore(10000, '\n');
                 break;
             }
-            cout << "Ошибка! Введите пункт меню от 0 до 7.\n";
+            cout << "Ошибка! Введите пункт меню от 0 до 6.\n";
             cin.clear();
             cin.ignore(10000, '\n');
         }
@@ -1364,9 +1509,9 @@ void menuTicketsAndReports(vector<Passenger>& passengers, list<Trip>& trips, vec
             for (list<Trip>::iterator it = trips.begin(); it != trips.end(); it++) {
                 if (it->getTripId() == tId) {
                     found = true;
-                    ofstream fout("completed_trips_report.txt", ios::app);
+                    ofstream fout(COMPLETED_FILE, ios::app);
                     if (!fout.is_open()) {
-                        cout << "Ошибка открытия архивного файла completed_trips_report.txt!\n";
+                        cout << "Ошибка открытия файла completed_trips_report.txt!\n";
                         break;
                     }
 
@@ -1376,22 +1521,18 @@ void menuTicketsAndReports(vector<Passenger>& passengers, list<Trip>& trips, vec
                         : "Не назначен";
                     int carried = it->getSoldTickets();
                     float revenue = it->getRevenue();
-                    int recNum = (int)completedHistory.size() + 1;
-
-                    completedHistory.push_back(CompletedTripRecord(
-                        recNum, tId, routeName, it->getRoute().getDistance(), busPlate, carried, revenue
-                    ));
 
                     cout << "\n====================================================================\n";
-                    cout << "             ОТЧЕТ О ЗАВЕРШЕНИИ РЕЙСА №" << tId << " (Архивная запись #" << recNum << ")\n";
+                    cout << "             ОТЧЕТ О ЗАВЕРШЕНИИ РЕЙСА №" << tId << "\n";
                     cout << "====================================================================\n";
                     fout << "====================================================================\n";
-                    fout << "             ОТЧЕТ О ЗАВЕРШЕНИИ РЕЙСА №" << tId << " (Архивная запись #" << recNum << ")\n";
+                    fout << "             ОТЧЕТ О ЗАВЕРШЕНИИ РЕЙСА №" << tId << "\n";
                     fout << "====================================================================\n";
 
                     string tripSummary = "Маршрут следования : " + routeName + "\n"
                         + "Дистанция пути     : " + formatFloat(it->getRoute().getDistance(), 1) + " км\n"
                         + "Автобус рейса      : " + busPlate + "\n"
+                        + "Дата завершения    : " + currentDate() + "\n"
                         + "Перевезено человек : " + to_string(carried) + "\n"
                         + "Полученная выручка : " + formatFloat(revenue, 2) + " BYN\n";
 
@@ -1417,8 +1558,10 @@ void menuTicketsAndReports(vector<Passenger>& passengers, list<Trip>& trips, vec
                     fout.close();
 
                     it->setSoldTickets(0);
+                    savePassengersData(passengers);
+                    saveTripsData(trips);
 
-                    cout << "\n[Успешно]: Рейс №" << tId << " завершен. Запись добавлена в архивную отчетность и в файл completed_trips_report.txt!\n";
+                    cout << "\n[Успешно]: Рейс №" << tId << " завершен. Отчет сразу сохранен в файл completed_trips_report.txt!\n";
                     break;
                 }
             }
@@ -1479,78 +1622,32 @@ void menuTicketsAndReports(vector<Passenger>& passengers, list<Trip>& trips, vec
             }
             cout << FIN_BORDER << "\n";
 
-            float archiveRevenue = 0.0f;
-            int archivePassengers = 0;
-            for (int i = 0; i < (int)completedHistory.size(); i++) {
-                archiveRevenue += completedHistory[i].getTotalRevenue();
-                archivePassengers += completedHistory[i].getPassengersCarried();
-            }
+            printPassengerComposition(cout, passengers, trips);
+
+            CompletedStats stats = readCompletedStats();
 
             cout << "Текущие рейсы     -> Продано билетов: " << totalActiveTickets
                 << " | Ожидаемая выручка: " << formatFloat(totalActiveRevenue, 2) << " BYN\n";
-            cout << "Завершенные рейсы -> Выполнено рейсов: " << completedHistory.size()
-                << " | Перевезено пасс.: " << archivePassengers
-                << " | Фактическая выручка: " << formatFloat(archiveRevenue, 2) << " BYN\n";
+            cout << "Завершенные рейсы -> Выполнено рейсов: " << stats.trips
+                << " | Перевезено пасс.: " << stats.passengers
+                << " | Фактическая выручка: " << formatFloat(stats.revenue, 2) << " BYN\n";
             cout << "ОБЩИЙ ИТОГ        -> Суммарный оборот предприятия: "
-                << formatFloat(totalActiveRevenue + archiveRevenue, 2) << " BYN\n";
+                << formatFloat(totalActiveRevenue + stats.revenue, 2) << " BYN\n";
             break;
         }
         case 6: {
-            if (completedHistory.empty()) {
-                cout << "В текущей сессии еще нет завершенных рейсов.\n";
-                break;
-            }
-
-            ofstream fout("completed_summary_table.txt");
-            cout << "\nАРХИВНАЯ ВЕДОМОСТЬ ЗАВЕРШЕННЫХ РЕЙСОВ:\n";
-            printArchiveHeader(cout);
-            if (fout.is_open()) {
-                fout << "АРХИВНАЯ ВЕДОМОСТЬ ЗАВЕРШЕННЫХ РЕЙСОВ:\n";
-                printArchiveHeader(fout);
-            }
-
-            int totalPass = 0;
-            float totalRev = 0.0f;
-            float totalDist = 0.0f;
-
-            for (int i = 0; i < (int)completedHistory.size(); i++) {
-                cout << completedHistory[i] << endl;
-                if (fout.is_open()) {
-                    fout << completedHistory[i] << endl;
-                }
-                totalPass += completedHistory[i].getPassengersCarried();
-                totalRev += completedHistory[i].getTotalRevenue();
-                totalDist += completedHistory[i].getDistance();
-            }
-
-            cout << ARCHIVE_BORDER << "\n";
-            string totalLine = "Итого выполнено рейсов: " + to_string(completedHistory.size())
-                + " | Общий пробег: " + formatFloat(totalDist, 1) + " км"
-                + " | Перевезено пассажиров: " + to_string(totalPass)
-                + " | Выручка: " + formatFloat(totalRev, 2) + " BYN\n";
-            cout << totalLine;
-
-            if (fout.is_open()) {
-                fout << ARCHIVE_BORDER << "\n";
-                fout << totalLine;
-                fout.close();
-                cout << "Сводная таблица завершенных рейсов сохранена в файл completed_summary_table.txt!\n";
-            }
-            break;
-        }
-        case 7: {
-            ifstream fin("completed_trips_report.txt");
+            ifstream fin(COMPLETED_FILE);
             if (!fin.is_open()) {
-                cout << "Архивный файл completed_trips_report.txt еще не создан (завершите хотя бы один рейс).\n";
+                cout << "Файл completed_trips_report.txt еще не создан (завершите хотя бы один рейс).\n";
                 break;
             }
-            cout << "\n--- СОДЕРЖИМОЕ АРХИВНОГО ФАЙЛА (completed_trips_report.txt) ---\n";
+            cout << "\n--- ЗАВЕРШЕННЫЕ РЕЙСЫ (файл completed_trips_report.txt) ---\n";
             string line;
             while (getline(fin, line)) {
                 cout << line << "\n";
             }
             fin.close();
-            cout << "--- КОНЕЦ АРХИВНОГО ФАЙЛА ---\n";
+            cout << "--- КОНЕЦ ФАЙЛА ---\n";
             break;
         }
         case 0:
@@ -1563,28 +1660,31 @@ void menuTicketsAndReports(vector<Passenger>& passengers, list<Trip>& trips, vec
 void lab3() {
     system("cls");
 
-    array<Bus, 5> park{
-        Bus("1245 AB-7", "MAZ-251", 44, true),
-        Bus("8890 KE-7", "Mercedes Tourismo", 50, true),
-        Bus("3311 OP-7", "MAN Lion's Coach", 48, true),
-        Bus(),
-        Bus()
-    };
-
+    array<Bus, 5> park;
     vector<Passenger> passengers;
-    passengers.push_back(Passenger("Иванов И.И.", 25, "MP1234567", 101));
-    passengers.push_back(Passenger("Петров П.П.", 42, "MC7654321", 101));
-    passengers.push_back(Passenger("Сидорова А.В.", 19, "HB1122334", 102));
-    passengers.push_back(Passenger("Козлов Д.С.", 31, "MP9988776", 0));
-
     list<Trip> trips;
-    trips.push_back(Trip(101, Route("Минск", "Брест", 348.0f), &park[0], 35.50f, 2));
-    trips.push_back(Trip(102, Route("Минск", "Гродно", 278.0f), &park[1], 28.00f, 1));
-    trips.push_back(Trip(103, Route("Минск", "Гомель", 312.0f), &park[2], 32.00f, 0));
 
-    vector<CompletedTripRecord> completedHistory;
+    if (!loadParkData(park)) {
+        park[0] = Bus("1245 AB-7", "MAZ-251", 44, true);
+        park[1] = Bus("8890 KE-7", "Mercedes Tourismo", 50, true);
+        park[2] = Bus("3311 OP-7", "MAN Lion's Coach", 48, true);
+    }
+
+    if (!loadPassengersData(passengers)) {
+        passengers.push_back(Passenger("Иванов И.И.", 25, "MP1234567", 101));
+        passengers.push_back(Passenger("Петров П.П.", 42, "MC7654321", 101));
+        passengers.push_back(Passenger("Сидорова А.В.", 19, "HB1122334", 102));
+        passengers.push_back(Passenger("Козлов Д.С.", 31, "MP9988776", 0));
+    }
+
+    if (!loadTripsData(trips, park)) {
+        trips.push_back(Trip(101, Route("Минск", "Брест", 348.0f), &park[0], 35.50f, 2));
+        trips.push_back(Trip(102, Route("Минск", "Гродно", 278.0f), &park[1], 28.00f, 1));
+        trips.push_back(Trip(103, Route("Минск", "Гомель", 312.0f), &park[2], 32.00f, 0));
+    }
 
     syncAllTripTickets(passengers, trips);
+    saveAllData(passengers, park, trips);
 
     int mainChoice = -1;
     while (mainChoice != 0) {
@@ -1613,13 +1713,13 @@ void lab3() {
             menuVector(passengers, trips);
             break;
         case 2:
-            menuArray(park);
+            menuArray(park, trips);
             break;
         case 3:
             menuList(trips, park, passengers);
             break;
         case 4:
-            menuTicketsAndReports(passengers, trips, completedHistory);
+            menuTicketsAndReports(passengers, trips);
             break;
         case 5: {
             syncAllTripTickets(passengers, trips);
@@ -1690,35 +1790,29 @@ void lab3() {
             cout << activeSummary;
             fout << activeSummary;
 
-            cout << ">>> 5. ОТЧЕТНОСТЬ ПО ЗАВЕРШЕННЫМ РЕЙСАМ (Архив) <<<\n";
-            fout << ">>> 5. ОТЧЕТНОСТЬ ПО ЗАВЕРШЕННЫМ РЕЙСАМ (Архив) <<<\n";
-            float archiveRev = 0.0f;
-            int archivePass = 0;
-            if (completedHistory.empty()) {
+            printPassengerComposition(cout, passengers, trips);
+            printPassengerComposition(fout, passengers, trips);
+
+            cout << "\n>>> 5. ЗАВЕРШЕННЫЕ РЕЙСЫ (ИЗ ФАЙЛА) <<<\n";
+            fout << "\n>>> 5. ЗАВЕРШЕННЫЕ РЕЙСЫ (ИЗ ФАЙЛА) <<<\n";
+            CompletedStats stats = readCompletedStats();
+            if (stats.trips == 0) {
                 cout << "Завершенных рейсов еще не зарегистрировано.\n";
                 fout << "Завершенных рейсов еще не зарегистрировано.\n";
             }
             else {
-                printArchiveHeader(cout);
-                printArchiveHeader(fout);
-                for (int i = 0; i < (int)completedHistory.size(); i++) {
-                    cout << completedHistory[i] << endl;
-                    fout << completedHistory[i] << endl;
-                    archiveRev += completedHistory[i].getTotalRevenue();
-                    archivePass += completedHistory[i].getPassengersCarried();
-                }
-                cout << ARCHIVE_BORDER << "\n";
-                fout << ARCHIVE_BORDER << "\n";
-                string archSum = "Выполнено рейсов: " + to_string(completedHistory.size())
-                    + " | Перевезено пассажиров: " + to_string(archivePass)
-                    + " | Фактическая выручка: " + formatFloat(archiveRev, 2) + " BYN\n";
+                string archSum = "Выполнено рейсов: " + to_string(stats.trips)
+                    + " | Общий пробег: " + formatFloat(stats.distance, 1) + " км"
+                    + " | Перевезено пассажиров: " + to_string(stats.passengers)
+                    + " | Фактическая выручка: " + formatFloat(stats.revenue, 2) + " BYN\n"
+                    + "Полные отчеты о завершенных рейсах хранятся в файле completed_trips_report.txt.\n";
                 cout << archSum;
                 fout << archSum;
             }
 
             string grandTotal = "\n==========================================================\n"
                 "ИТОГО ОБЩИЙ ОБОРОТ ПРЕДПРИЯТИЯ (Текущие + Завершенные): "
-                + formatFloat(totalRev + archiveRev, 2) + " BYN\n"
+                + formatFloat(totalRev + stats.revenue, 2) + " BYN\n"
                 "==========================================================\n";
             cout << grandTotal;
             fout << grandTotal;
@@ -1728,6 +1822,7 @@ void lab3() {
             break;
         }
         case 0:
+            saveAllData(passengers, park, trips);
             break;
         }
     }

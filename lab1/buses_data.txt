@@ -1,0 +1,3 @@
+1245 AB-7;MAZ-251;44
+3311 OP-7;MAN Lion's Coach;48
+8890 KE-7;Mercedes Tourismo;50

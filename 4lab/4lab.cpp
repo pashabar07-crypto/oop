@@ -4,8 +4,11 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <string>
+#include <vector>
+#include <ctime>
 #include <iomanip>
 #include <fstream>
+#include <cstdlib>
 
 using namespace std;
 
@@ -43,6 +46,19 @@ string formatNum1(float val, int decimals) {
         fracStr = "0" + fracStr;
     }
     return to_string(intPart) + "." + fracStr;
+}
+
+string currentDate1() {
+    time_t now = time(nullptr);
+    tm t;
+#ifdef _MSC_VER
+    localtime_s(&t, &now);
+#else
+    t = *localtime(&now);
+#endif
+    char buf[11];
+    strftime(buf, sizeof(buf), "%d.%m.%Y", &t);
+    return string(buf);
 }
 
 class Person1 {
@@ -425,6 +441,220 @@ void updateData1(
     }
 }
 
+const string BUS_DATA_FILE1 = "buses_data.txt";
+const string STATION_DATA_FILE1 = "stations_data.txt";
+const string TRIP_DATA_FILE1 = "trips_data.txt";
+const string PASS_DATA_FILE1 = "passengers_data.txt";
+const string COMPLETED_FILE1 = "completed_trips_report.txt";
+
+void splitSemi1(const string& line, vector<string>& parts, int maxParts) {
+    parts.clear();
+    size_t start = 0;
+    while ((int)parts.size() < maxParts - 1) {
+        size_t pos = line.find(';', start);
+        if (pos == string::npos) {
+            break;
+        }
+        parts.push_back(line.substr(start, pos - start));
+        start = pos + 1;
+    }
+    parts.push_back(line.substr(start));
+}
+
+void saveBuses1(const set<Bus1>& busSet) {
+    ofstream fout(BUS_DATA_FILE1);
+    if (!fout.is_open()) return;
+    for (set<Bus1>::const_iterator it = busSet.begin(); it != busSet.end(); ++it) {
+        fout << it->getPlateNumber1() << ';'
+            << it->getModel1() << ';'
+            << it->getCapacity1() << "\n";
+    }
+}
+
+void saveStations1(const unordered_set<Station1, StationHash1>& stationsUSet) {
+    ofstream fout(STATION_DATA_FILE1);
+    if (!fout.is_open()) return;
+    for (unordered_set<Station1, StationHash1>::const_iterator it = stationsUSet.begin(); it != stationsUSet.end(); ++it) {
+        fout << it->getCityName1() << ';'
+            << it->getRegion1() << "\n";
+    }
+}
+
+void saveTrips1(const map<int, Trip1>& tripsMap) {
+    ofstream fout(TRIP_DATA_FILE1);
+    if (!fout.is_open()) return;
+    for (map<int, Trip1>::const_iterator it = tripsMap.begin(); it != tripsMap.end(); ++it) {
+        fout << it->first << ';'
+            << it->second.getRoute1().getStartPoint1() << ';'
+            << it->second.getRoute1().getEndPoint1() << ';'
+            << formatNum1(it->second.getRoute1().getDistance1(), 1) << ';'
+            << formatNum1(it->second.getTicketPrice1(), 2) << ';'
+            << it->second.getSoldTickets1() << ';'
+            << (it->second.getBus1() != nullptr ? it->second.getBusPlate1() : "") << "\n";
+    }
+}
+
+void savePassengers1(const unordered_map<string, Passenger1>& passUMap) {
+    ofstream fout(PASS_DATA_FILE1);
+    if (!fout.is_open()) return;
+    for (unordered_map<string, Passenger1>::const_iterator it = passUMap.begin(); it != passUMap.end(); ++it) {
+        fout << it->second.getFullName1() << ';'
+            << it->second.getAge1() << ';'
+            << it->second.getPassport1() << ';'
+            << it->second.getTripId1() << "\n";
+    }
+}
+
+void saveAllData1(
+    const map<int, Trip1>& tripsMap,
+    const set<Bus1>& busSet,
+    const unordered_set<Station1, StationHash1>& stationsUSet,
+    const unordered_map<string, Passenger1>& passUMap
+) {
+    saveBuses1(busSet);
+    saveStations1(stationsUSet);
+    saveTrips1(tripsMap);
+    savePassengers1(passUMap);
+}
+
+bool loadBuses1(set<Bus1>& busSet) {
+    ifstream fin(BUS_DATA_FILE1);
+    if (!fin.is_open()) return false;
+    set<Bus1> loaded;
+    vector<string> parts;
+    string line;
+    while (getline(fin, line)) {
+        if (line.empty()) continue;
+        splitSemi1(line, parts, 3);
+        if (parts.size() < 3) continue;
+        loaded.insert(Bus1(parts[0], parts[1], atoi(parts[2].c_str())));
+    }
+    fin.close();
+    busSet.swap(loaded);
+    return true;
+}
+
+bool loadStations1(unordered_set<Station1, StationHash1>& stationsUSet) {
+    ifstream fin(STATION_DATA_FILE1);
+    if (!fin.is_open()) return false;
+    vector<string> parts;
+    string line;
+    while (getline(fin, line)) {
+        if (line.empty()) continue;
+        splitSemi1(line, parts, 2);
+        if (parts.size() < 2) continue;
+        stationsUSet.insert(Station1(parts[0], parts[1]));
+    }
+    fin.close();
+    return true;
+}
+
+bool loadPassengers1(unordered_map<string, Passenger1>& passUMap) {
+    ifstream fin(PASS_DATA_FILE1);
+    if (!fin.is_open()) return false;
+    vector<string> parts;
+    string line;
+    while (getline(fin, line)) {
+        if (line.empty()) continue;
+        splitSemi1(line, parts, 4);
+        if (parts.size() < 4) continue;
+        passUMap.insert(make_pair(parts[2], Passenger1(parts[0], atoi(parts[1].c_str()), parts[2], atoi(parts[3].c_str()))));
+    }
+    fin.close();
+    return true;
+}
+
+struct RawTrip1 {
+    int id;
+    string startCity;
+    string endCity;
+    float distance;
+    float price;
+    int sold;
+    string busPlate;
+};
+
+bool loadTrips1(map<int, Trip1>& tripsMap, set<Bus1>& busSet, unordered_set<Station1, StationHash1>& stationsUSet) {
+    ifstream fin(TRIP_DATA_FILE1);
+    if (!fin.is_open()) return false;
+
+    vector<RawTrip1> raw;
+    vector<string> parts;
+    string line;
+    while (getline(fin, line)) {
+        if (line.empty()) continue;
+        splitSemi1(line, parts, 7);
+        if (parts.size() < 7) continue;
+        RawTrip1 r;
+        r.id = atoi(parts[0].c_str());
+        r.startCity = parts[1];
+        r.endCity = parts[2];
+        r.distance = (float)atof(parts[3].c_str());
+        r.price = (float)atof(parts[4].c_str());
+        r.sold = atoi(parts[5].c_str());
+        r.busPlate = parts[6];
+        raw.push_back(r);
+    }
+    fin.close();
+
+    for (int i = 0; i < (int)raw.size(); i++) {
+        if (!raw[i].startCity.empty() && raw[i].startCity != "Удалена") {
+            findStation1(stationsUSet, raw[i].startCity);
+        }
+        if (!raw[i].endCity.empty() && raw[i].endCity != "Удалена") {
+            findStation1(stationsUSet, raw[i].endCity);
+        }
+    }
+
+    for (int i = 0; i < (int)raw.size(); i++) {
+        const Station1* startPtr = nullptr;
+        const Station1* endPtr = nullptr;
+        if (!raw[i].startCity.empty() && raw[i].startCity != "Удалена") {
+            unordered_set<Station1, StationHash1>::iterator it = stationsUSet.find(Station1(raw[i].startCity, ""));
+            if (it != stationsUSet.end()) startPtr = &(*it);
+        }
+        if (!raw[i].endCity.empty() && raw[i].endCity != "Удалена") {
+            unordered_set<Station1, StationHash1>::iterator it = stationsUSet.find(Station1(raw[i].endCity, ""));
+            if (it != stationsUSet.end()) endPtr = &(*it);
+        }
+        const Bus1* busPtr = raw[i].busPlate.empty() ? nullptr : findBus1(busSet, raw[i].busPlate);
+        tripsMap.insert(make_pair(raw[i].id, Trip1(
+            raw[i].id, Route1(startPtr, endPtr, raw[i].distance), busPtr, raw[i].price, raw[i].sold
+        )));
+    }
+    return true;
+}
+
+void loadCompletedLogs1(unordered_multiset<CompletedTripLog1, ArchiveHash1>& logs) {
+    ifstream fin(COMPLETED_FILE1);
+    if (!fin.is_open()) return;
+
+    const string headerPrefix = "=== ОТЧЕТ О ЗАВЕРШЕНИИ РЕЙСА №";
+    const string routePrefix = "Маршрут: ";
+    const string sepCount = " | Перевезено: ";
+    const string sepRevenue = " чел. | Выручка: ";
+
+    string line;
+    int currentTripId = 0;
+    while (getline(fin, line)) {
+        if (line.rfind(headerPrefix, 0) == 0) {
+            currentTripId = atoi(line.substr(headerPrefix.size()).c_str());
+        }
+        else if (currentTripId != 0 && line.rfind(routePrefix, 0) == 0) {
+            size_t pCount = line.find(sepCount);
+            size_t pRevenue = line.find(sepRevenue);
+            if (pCount != string::npos && pRevenue != string::npos) {
+                string route = line.substr(routePrefix.size(), pCount - routePrefix.size());
+                int passengers = atoi(line.substr(pCount + sepCount.size(), pRevenue - (pCount + sepCount.size())).c_str());
+                float revenue = (float)atof(line.substr(pRevenue + sepRevenue.size()).c_str());
+                logs.insert(CompletedTripLog1(currentTripId, route, passengers, revenue));
+            }
+            currentTripId = 0;
+        }
+    }
+    fin.close();
+}
+
 void menuTrips1(
     map<int, Trip1>& tripsMap,
     set<Bus1>& busSet,
@@ -440,9 +670,9 @@ void menuTrips1(
         cout << "1. Просмотр всех рейсов\n";
         cout << "2. Запись таблицы рейсов в файл\n";
         cout << "3. Добавить новый рейс\n";
-        cout << "4. Update рейса по ID\n";
+        cout << "4. Редактирование рейса по ID\n";
         cout << "5. Удалить рейс по ID\n";
-        cout << "6. Search рейса по ID\n";
+        cout << "6. Поиск рейса по ID\n";
         cout << "7. Фильтр и сортировка рейсов по цене\n";
         cout << "0. Назад в главное меню\n";
         while (true) {
@@ -519,7 +749,7 @@ void menuTrips1(
         case 4: {
             int id;
             while (true) {
-                cout << "Введите ID рейса для update: ";
+                cout << "Введите ID рейса для обновления: ";
                 if (cin >> id && id > 0) { cin.ignore(10000, '\n'); break; }
                 cout << "Ошибка!\n"; cin.clear(); cin.ignore(10000, '\n');
             }
@@ -572,7 +802,7 @@ void menuTrips1(
         case 6: {
             int id;
             while (true) {
-                cout << "Введите ID рейса для search: ";
+                cout << "Введите ID рейса для поиска: ";
                 if (cin >> id && id > 0) { cin.ignore(10000, '\n'); break; }
                 cout << "Ошибка!\n"; cin.clear(); cin.ignore(10000, '\n');
             }
@@ -609,6 +839,9 @@ void menuTrips1(
             break;
         }
         }
+        saveTrips1(tripsMap);
+        saveStations1(stationsUSet);
+        savePassengers1(passUMap);
     }
 }
 
@@ -625,9 +858,9 @@ void menuPassengers1(
         cout << "1. Просмотр всех пассажиров\n";
         cout << "2. Вывод таблицы пассажиров в файл\n";
         cout << "3. Добавить пассажира\n";
-        cout << "4. Update пассажира по паспорту\n";
+        cout << "4. Редактирование пассажира по паспорту\n";
         cout << "5. Удалить пассажира по паспорту\n";
-        cout << "6. Search пассажира по паспорту\n";
+        cout << "6. Поиск пассажира по паспорту\n";
         cout << "7. Фильтр по минимальному возрасту\n";
         cout << "8. Сортировка пассажиров по ФИО\n";
         cout << "0. Назад в главное меню\n";
@@ -677,7 +910,7 @@ void menuPassengers1(
         }
         case 4: {
             string pass;
-            while (true) { cout << "Введите паспорт для update: "; getline(cin, pass); if (!pass.empty()) break; }
+            while (true) { cout << "Введите паспорт для обновления: "; getline(cin, pass); if (!pass.empty()) break; }
             unordered_map<string, Passenger1>::iterator it = passUMap.find(pass);
             if (it != passUMap.end()) {
                 string name; int age;
@@ -711,7 +944,11 @@ void menuPassengers1(
         }
         case 6: {
             string pass;
-            while (true) { cout << "Введите паспорт для search: "; getline(cin, pass); if (!pass.empty()) break; }
+            while (true) {
+                cout << "Введите паспорт для поиска: ";
+            getline(cin, pass);
+            if (!pass.empty()) break; 
+            }
             unordered_map<string, Passenger1>::iterator it = passUMap.find(pass);
             if (it != passUMap.end()) {
                 printPassHeader1(cout);
@@ -750,6 +987,8 @@ void menuPassengers1(
             break;
         }
         }
+        savePassengers1(passUMap);
+        saveTrips1(tripsMap);
     }
 }
 
@@ -767,9 +1006,9 @@ void menuFleet1(
         cout << "1. Просмотр автопарка по возрастанию вместимости\n";
         cout << "2. Запись автопарка в файл\n";
         cout << "3. Добавить автобус\n";
-        cout << "4. Update автобуса\n";
+        cout << "4. Редактирование автобуса\n";
         cout << "5. Удалить автобус по госномеру\n";
-        cout << "6. Search автобуса по госномеру\n";
+        cout << "6. Поиска автобуса по госномеру\n";
         cout << "7. Фильтр по минимальной вместимости\n";
         cout << "0. Назад в главное меню\n";
         while (true) {
@@ -809,7 +1048,7 @@ void menuFleet1(
         }
         case 4: {
             string pl;
-            while (true) { cout << "Введите госномер автобуса для update: "; getline(cin, pl); if (!pl.empty()) break; }
+            while (true) { cout << "Введите госномер автобуса для обновления: "; getline(cin, pl); if (!pl.empty()) break; }
             set<Bus1>::iterator target = busSet.end();
             for (set<Bus1>::iterator it = busSet.begin(); it != busSet.end(); ++it) {
                 if (it->getPlateNumber1() == pl) { target = it; break; }
@@ -864,7 +1103,7 @@ void menuFleet1(
         }
         case 6: {
             string pl;
-            while (true) { cout << "Госномер для search: "; getline(cin, pl); if (!pl.empty()) break; }
+            while (true) { cout << "Госномер для поиска: "; getline(cin, pl); if (!pl.empty()) break; }
             printBusHeader1(cout);
             for (set<Bus1>::iterator it = busSet.begin(); it != busSet.end(); ++it) {
                 if (it->getPlateNumber1() == pl) cout << *it << endl;
@@ -889,6 +1128,8 @@ void menuFleet1(
             break;
         }
         }
+        saveBuses1(busSet);
+        saveTrips1(tripsMap);
     }
 }
 
@@ -897,23 +1138,21 @@ void menuReference1(
     multimap<string, Trip1>& destMMap,
     multiset<TicketRecord1>& ticketsMSet,
     unordered_set<Station1, StationHash1>& stationsUSet,
-    unordered_multimap<int, Passenger1>& boardingUMMap,
-    unordered_multiset<CompletedTripLog1, ArchiveHash1>& completedLogsUMSet
+    unordered_multimap<int, Passenger1>& boardingUMMap
 ) {
     int ch = -1;
     while (ch != 0) {
-        cout << "\n--- 4. МАРШРУТЫ, БИЛЕТЫ, СТАНЦИИ И АРХИВ ---\n";
-        cout << "1. Search всех рейсов в город назначения\n";
+        cout << "\n--- 4. МАРШРУТЫ, БИЛЕТЫ, СТАНЦИИ И ЗАВЕРШЕННЫЕ РЕЙСЫ ---\n";
+        cout << "1. Поиск всех рейсов в город назначения\n";
         cout << "2. Архив проданных билетов и выборка по диапазону цен\n";
         cout << "3. Справочник станций\n";
         cout << "4. Посадочная ведомость по номеру рейса\n";
-        cout << "5. Просмотр журнала завершенных рейсов\n";
-        cout << "6. Сохранить отчет по завершенным рейсам в файл\n";
+        cout << "5. Просмотр завершенных рейсов из файла (completed_trips_report.txt)\n";
         cout << "0. Назад в главное меню\n";
         while (true) {
             cout << "Ваш выбор: ";
-            if (cin >> ch && ch >= 0 && ch <= 6) { cin.ignore(10000, '\n'); break; }
-            cout << "Ошибка! Введите 0 - 6.\n"; cin.clear(); cin.ignore(10000, '\n');
+            if (cin >> ch && ch >= 0 && ch <= 5) { cin.ignore(10000, '\n'); break; }
+            cout << "Ошибка! Введите 0 - 5.\n"; cin.clear(); cin.ignore(10000, '\n');
         }
 
         switch (ch) {
@@ -926,7 +1165,7 @@ void menuReference1(
             cout << TRIP_BORDER << "\n";
 
             string city;
-            cout << "Введите город назначения для search: ";
+            cout << "Введите город назначения для поиска: ";
             getline(cin, city);
             if (!city.empty()) {
                 cout << "Количество рейсов в город " << city << ": " << destMMap.count(city) << endl;
@@ -993,7 +1232,7 @@ void menuReference1(
             }
             else if (sub == 3) {
                 string c, r;
-                while (true) { cout << "Город для update области: "; getline(cin, c); if (!c.empty()) break; }
+                while (true) { cout << "Город для обновления области: "; getline(cin, c); if (!c.empty()) break; }
                 unordered_set<Station1, StationHash1>::iterator it = stationsUSet.find(Station1(c, ""));
                 if (it != stationsUSet.end()) {
                     while (true) { cout << "Новая область: "; getline(cin, r); if (!r.empty()) break; }
@@ -1021,7 +1260,7 @@ void menuReference1(
             }
             else if (sub == 5) {
                 string c;
-                while (true) { cout << "Город для search: "; getline(cin, c); if (!c.empty()) break; }
+                while (true) { cout << "Город для поиска: "; getline(cin, c); if (!c.empty()) break; }
                 unordered_set<Station1, StationHash1>::iterator it = stationsUSet.find(Station1(c, ""));
                 if (it != stationsUSet.end()) {
                     printStationHeader1(cout); cout << *it << endl; cout << STATION_BORDER << "\n";
@@ -1047,30 +1286,23 @@ void menuReference1(
             break;
         }
         case 5: {
-            cout << "\nЖурнал завершенных поездок:\n";
-            printLogHeader1(cout);
-            for (unordered_multiset<CompletedTripLog1, ArchiveHash1>::iterator it = completedLogsUMSet.begin(); it != completedLogsUMSet.end(); ++it) {
-                cout << *it << endl;
+            ifstream fin(COMPLETED_FILE1);
+            if (!fin.is_open()) {
+                cout << "Файл completed_trips_report.txt еще не создан (завершите хотя бы один рейс).\n";
+                break;
             }
-            cout << LOG_BORDER << "\n";
-            break;
-        }
-        case 6: {
-            ofstream fout("archive_completed_trips.txt");
-            fout << "ОТЧЕТ ПО ЗАВЕРШЕННЫМ РЕЙСАМ ПРЕДПРИЯТИЯ\n\n";
-            printLogHeader1(fout);
-            float total = 0.0f;
-            for (unordered_multiset<CompletedTripLog1, ArchiveHash1>::iterator it = completedLogsUMSet.begin(); it != completedLogsUMSet.end(); ++it) {
-                fout << *it << endl;
-                total += it->getTotalRevenue1();
+            cout << "\n--- ЗАВЕРШЕННЫЕ РЕЙСЫ (файл completed_trips_report.txt) ---\n";
+            string line;
+            while (getline(fin, line)) {
+                cout << line << "\n";
             }
-            fout << LOG_BORDER << "\n";
-            fout << "Итого историческая выручка по всем рейсам: " << formatNum1(total, 2) << " BYN\n";
-            fout.close();
-            cout << "Исторический отчет сформирован в файле archive_completed_trips.txt!\n";
+            fin.close();
+            cout << "--- КОНЕЦ ФАЙЛА ---\n";
             break;
         }
         }
+        saveStations1(stationsUSet);
+        saveTrips1(tripsMap);
     }
 }
 
@@ -1169,6 +1401,7 @@ void menuCashier1(
             ofstream fout("completed_trips_report.txt", ios::app);
             fout << "=== ОТЧЕТ О ЗАВЕРШЕНИИ РЕЙСА №" << tId << " ===\n";
             fout << "Маршрут: " << rDesc << " | Перевезено: " << sold << " чел. | Выручка: " << formatNum1(rev, 2) << " BYN\n";
+            fout << "Дата завершения: " << currentDate1() << "\n";
             printPassHeader1(fout);
             for (unordered_map<string, Passenger1>::iterator pIt = passUMap.begin(); pIt != passUMap.end(); ++pIt) {
                 if (pIt->second.getTripId1() == tId) {
@@ -1180,11 +1413,13 @@ void menuCashier1(
             fout.close();
 
             updateData1(tripsMap, passUMap, destMMap, boardingUMMap, ticketsMSet);
-            cout << "Рейс №" << tId << " завершен! Запись добавлена в архив и файл completed_trips_report.txt.\n";
+            cout << "Рейс №" << tId << " завершен " << currentDate1() << "! Отчет сразу сохранен в файл completed_trips_report.txt.\n";
             cout << "Данные рейса и пассажиров возобновлены для новых перевозок.\n";
             break;
         }
         }
+        savePassengers1(passUMap);
+        saveTrips1(tripsMap);
     }
 }
 
@@ -1192,39 +1427,50 @@ void lab4() {
     system("cls");
 
     set<Bus1> busSet;
-    busSet.insert(Bus1("1245 AB-7", "MAZ-251", 44));
-    busSet.insert(Bus1("3311 OP-7", "MAN Lion's Coach", 48));
-    busSet.insert(Bus1("8890 KE-7", "Mercedes Tourismo", 50));
+    if (!loadBuses1(busSet)) {
+        busSet.insert(Bus1("1245 AB-7", "MAZ-251", 44));
+        busSet.insert(Bus1("3311 OP-7", "MAN Lion's Coach", 48));
+        busSet.insert(Bus1("8890 KE-7", "Mercedes Tourismo", 50));
+    }
 
     unordered_set<Station1, StationHash1> stationsUSet;
-    const Station1* stMinsk = findStation1(stationsUSet, "Минск");
-    const Station1* stBrest = findStation1(stationsUSet, "Брест");
-    const Station1* stGrodno = findStation1(stationsUSet, "Гродно");
-    findStation1(stationsUSet, "Гомель");
-
-    const Bus1* b1 = findBus1(busSet, "1245 AB-7");
-    const Bus1* b2 = findBus1(busSet, "8890 KE-7");
-    const Bus1* b3 = findBus1(busSet, "3311 OP-7");
-
-    map<int, Trip1> tripsMap;
-    tripsMap.insert(make_pair(101, Trip1(101, Route1(stMinsk, stBrest, 348.0f), b1, 35.50f, 0)));
-    tripsMap.insert(make_pair(102, Trip1(102, Route1(stMinsk, stGrodno, 278.0f), b2, 28.00f, 0)));
-    tripsMap.insert(make_pair(103, Trip1(103, Route1(stMinsk, stBrest, 355.0f), b3, 32.00f, 0)));
+    if (!loadStations1(stationsUSet)) {
+        findStation1(stationsUSet, "Минск");
+        findStation1(stationsUSet, "Брест");
+        findStation1(stationsUSet, "Гродно");
+        findStation1(stationsUSet, "Гомель");
+    }
 
     unordered_map<string, Passenger1> passUMap;
-    passUMap.insert(make_pair("KB4455667", Passenger1("Кузнецов Д.М.", 29, "KB4455667", 101)));
-    passUMap.insert(make_pair("AB8899001", Passenger1("Васильев О.С.", 36, "AB8899001", 101)));
-    passUMap.insert(make_pair("EK3322114", Passenger1("Морозова Т.Н.", 22, "EK3322114", 102)));
-    passUMap.insert(make_pair("MH7788992", Passenger1("Новиков В.П.", 48, "MH7788992", 0)));
+    if (!loadPassengers1(passUMap)) {
+        passUMap.insert(make_pair("KB4455667", Passenger1("Кузнецов Д.М.", 29, "KB4455667", 101)));
+        passUMap.insert(make_pair("AB8899001", Passenger1("Васильев О.С.", 36, "AB8899001", 101)));
+        passUMap.insert(make_pair("EK3322114", Passenger1("Морозова Т.Н.", 22, "EK3322114", 102)));
+        passUMap.insert(make_pair("MH7788992", Passenger1("Новиков В.П.", 48, "MH7788992", 0)));
+    }
+
+    map<int, Trip1> tripsMap;
+    if (!loadTrips1(tripsMap, busSet, stationsUSet)) {
+        const Station1* stMinsk = findStation1(stationsUSet, "Минск");
+        const Station1* stBrest = findStation1(stationsUSet, "Брест");
+        const Station1* stGrodno = findStation1(stationsUSet, "Гродно");
+        const Bus1* b1 = findBus1(busSet, "1245 AB-7");
+        const Bus1* b2 = findBus1(busSet, "8890 KE-7");
+        const Bus1* b3 = findBus1(busSet, "3311 OP-7");
+        tripsMap.insert(make_pair(101, Trip1(101, Route1(stMinsk, stBrest, 348.0f), b1, 35.50f, 0)));
+        tripsMap.insert(make_pair(102, Trip1(102, Route1(stMinsk, stGrodno, 278.0f), b2, 28.00f, 0)));
+        tripsMap.insert(make_pair(103, Trip1(103, Route1(stMinsk, stBrest, 355.0f), b3, 32.00f, 0)));
+    }
 
     multimap<string, Trip1> destMMap;
     multiset<TicketRecord1> ticketsMSet;
     unordered_multimap<int, Passenger1> boardingUMMap;
 
     unordered_multiset<CompletedTripLog1, ArchiveHash1> completedLogsUMSet;
-    completedLogsUMSet.insert(CompletedTripLog1(101, "Минск -> Брест", 40, 1420.0f));
+    loadCompletedLogs1(completedLogsUMSet);
 
     updateData1(tripsMap, passUMap, destMMap, boardingUMMap, ticketsMSet);
+    saveAllData1(tripsMap, busSet, stationsUSet, passUMap);
 
     int mainChoice = -1;
     while (mainChoice != 0) {
@@ -1234,7 +1480,7 @@ void lab4() {
         cout << "1. Расписание рейсов\n";
         cout << "2. База пассажиров\n";
         cout << "3. Реестр автопарка\n";
-        cout << "4. Маршруты, билеты, станции и архив\n";
+        cout << "4. Маршруты, билеты, станции и завершенные рейсы\n";
         cout << "5. Касса билетов и завершение рейсов\n";
         cout << "6. Полный сводный отчет всех данных\n";
         cout << "0. Выход из программы\n";
@@ -1260,7 +1506,7 @@ void lab4() {
             menuFleet1(busSet, tripsMap, passUMap, destMMap, boardingUMMap, ticketsMSet);
             break;
         case 4:
-            menuReference1(tripsMap, destMMap, ticketsMSet, stationsUSet, boardingUMMap, completedLogsUMSet);
+            menuReference1(tripsMap, destMMap, ticketsMSet, stationsUSet, boardingUMMap);
             break;
         case 5:
             menuCashier1(tripsMap, passUMap, destMMap, boardingUMMap, ticketsMSet, completedLogsUMSet);
@@ -1324,19 +1570,34 @@ void lab4() {
             }
             cout << PASS_BORDER << "\n"; fout << PASS_BORDER << "\n\n";
 
-            cout << "\n>>> 8. АРХИВ ЗАВЕРШЕННЫХ РЕЙСОВ <<<\n";
-            fout << ">>> 8. АРХИВ ЗАВЕРШЕННЫХ РЕЙСОВ <<<\n";
-            printLogHeader1(cout); printLogHeader1(fout);
+            cout << "\n>>> 8. ЗАВЕРШЕННЫЕ РЕЙСЫ (ИЗ ФАЙЛА) <<<\n";
+            fout << ">>> 8. ЗАВЕРШЕННЫЕ РЕЙСЫ (ИЗ ФАЙЛА) <<<\n";
+            int completedTrips = (int)completedLogsUMSet.size();
+            int completedPassengers = 0;
+            float completedRevenue = 0.0f;
             for (unordered_multiset<CompletedTripLog1, ArchiveHash1>::iterator it = completedLogsUMSet.begin(); it != completedLogsUMSet.end(); ++it) {
-                cout << *it << endl; fout << *it << endl;
+                completedPassengers += it->getPassengersCount1();
+                completedRevenue += it->getTotalRevenue1();
             }
-            cout << LOG_BORDER << "\n"; fout << LOG_BORDER << "\n";
+            if (completedTrips == 0) {
+                cout << "Завершенных рейсов еще не зарегистрировано.\n";
+                fout << "Завершенных рейсов еще не зарегистрировано.\n";
+            }
+            else {
+                string completedLine = "Выполнено рейсов: " + to_string(completedTrips)
+                    + " | Перевезено пассажиров: " + to_string(completedPassengers)
+                    + " | Выручка: " + formatNum1(completedRevenue, 2) + " BYN\n"
+                    + "Полные отчеты о завершенных рейсах хранятся в файле completed_trips_report.txt.\n";
+                cout << completedLine;
+                fout << completedLine;
+            }
 
             fout.close();
             cout << "\nПолный сводный отчет сохранен в файл full_associative_report.txt!\n";
             break;
         }
         case 0:
+            saveAllData1(tripsMap, busSet, stationsUSet, passUMap);
             break;
         }
     }
