@@ -7,6 +7,7 @@
 #include <fstream>
 #include <ctime>
 #include <cstdlib>
+#include "3lab.h"
 
 using namespace std;
 
@@ -59,33 +60,7 @@ string currentDate() {
     return string(buf);
 }
 
-class Person {
-protected:
-    string fullName;
-    int age;
-public:
-    Person() {
-        fullName = "Неизвестно";
-        age = 0;
-    }
-    Person(string fullName, int age) {
-        this->fullName = fullName;
-        this->age = age;
-    }
 
-    void setFullName(string fullName) {
-        this->fullName = fullName;
-    }
-    string getFullName() const {
-        return fullName;
-    }
-    void setAge(int age) {
-        this->age = age;
-    }
-    int getAge() const {
-        return age;
-    }
-};
 
 class Passenger : public Person {
 private:

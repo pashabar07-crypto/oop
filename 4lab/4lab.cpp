@@ -77,7 +77,9 @@ public:
     void setFullName1(string fullName) { this->fullName = fullName; }
     string getFullName1() const { return fullName; }
     void setAge1(int age) { this->age = age; }
-    int getAge1() const { return age; }
+    int getAge1() const { 
+        return age; 
+    }
 };
 
 class Passenger1 : public Person1 {
