@@ -113,7 +113,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <RuntimeTypeInfo>true</RuntimeTypeInfo>
-      <AdditionalIncludeDirectories>D:\University\2 курс\ООП\лабы\1\lab1\1lab;D:\University\2 курс\ООП\лабы\1\lab1\2lab;D:\University\2 курс\ООП\лабы\1\lab1\3lab;D:\University\2 курс\ООП\лабы\1\lab1\4lab;D:\University\2 курс\ООП\лабы\1\lab1\5lab;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)1lab;$(SolutionDir)2lab;$(SolutionDir)3lab;$(SolutionDir)4lab;$(SolutionDir)5lab;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
