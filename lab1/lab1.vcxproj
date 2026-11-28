@@ -113,7 +113,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <RuntimeTypeInfo>true</RuntimeTypeInfo>
-      <AdditionalIncludeDirectories>D:\University\2 курс\ООП\лабы\1\lab1\1lab;D:\University\2 курс\ООП\лабы\1\lab1\2lab;D:\University\2 курс\ООП\лабы\1\lab1\3lab;D:\University\2 курс\ООП\лабы\1\lab1\4lab;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>D:\University\2 курс\ООП\лабы\1\lab1\1lab;D:\University\2 курс\ООП\лабы\1\lab1\2lab;D:\University\2 курс\ООП\лабы\1\lab1\3lab;D:\University\2 курс\ООП\лабы\1\lab1\4lab;D:\University\2 курс\ООП\лабы\1\lab1\5lab;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -159,6 +159,9 @@
     </ProjectReference>
     <ProjectReference Include="..\4lab\4lab.vcxproj">
       <Project>{ba5647a7-870e-44c1-b93c-33b6f68943ea}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\5lab\5lab.vcxproj">
+      <Project>{8f2e4b1c-9a3d-4c7e-8b5f-1a2b3c4d5e6f}</Project>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
