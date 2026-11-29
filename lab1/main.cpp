@@ -5,9 +5,11 @@
 #include "4lab.h"
 #include "5lab.h"
 #include "6lab.h"
+#include "embedded_data.h"
 using namespace std;
 
 int main() {
+    ensureEmbeddedDataFiles();
 
     int n;
     do {
