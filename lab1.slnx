@@ -8,5 +8,6 @@
   <Project Path="3lab/3lab.vcxproj" Id="dbcf4c1c-ed68-4a65-af63-ea775617e198" />
   <Project Path="4lab/4lab.vcxproj" Id="ba5647a7-870e-44c1-b93c-33b6f68943ea" />
   <Project Path="5lab/5lab.vcxproj" Id="8f2e4b1c-9a3d-4c7e-8b5f-1a2b3c4d5e6f" />
+  <Project Path="6lab/6lab.vcxproj" Id="9c4f6e2a-3b1d-4e8a-9f2c-6a5b4c3d2e1f" />
   <Project Path="lab1/lab1.vcxproj" Id="0320319e-10fa-467e-8d33-9489f70c8895" />
 </Solution>

@@ -113,7 +113,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <RuntimeTypeInfo>true</RuntimeTypeInfo>
-      <AdditionalIncludeDirectories>$(SolutionDir)1lab;$(SolutionDir)2lab;$(SolutionDir)3lab;$(SolutionDir)4lab;$(SolutionDir)5lab;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)1lab;$(SolutionDir)2lab;$(SolutionDir)3lab;$(SolutionDir)4lab;$(SolutionDir)5lab;$(SolutionDir)6lab;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -162,6 +162,9 @@
     </ProjectReference>
     <ProjectReference Include="..\5lab\5lab.vcxproj">
       <Project>{8f2e4b1c-9a3d-4c7e-8b5f-1a2b3c4d5e6f}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\6lab\6lab.vcxproj">
+      <Project>{9c4f6e2a-3b1d-4e8a-9f2c-6a5b4c3d2e1f}</Project>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
